@@ -1,0 +1,110 @@
+// config.def  -*- mode: c; buffer-read-only: t; -*-
+
+X
+  (
+    cstruct,
+    struct EmitCStruct
+      {
+        char       **lvalv;
+        EmitConfig  *rvalv;
+        size_t count;
+      },
+    do
+      {
+        // This code snippet should only ever appear once in this code
+        // base, which is in the EMITTER subsystem.  For everyone else
+        // this is an irrelevant single-use macro.  To #include this
+        // file, the following variables should exist somewhere in
+        // scope.  They had also better be the right type.
+        // 
+        //     FILE *f;
+        //     EmitConfig *c;
+        //     int indent_0, indent_1, indent_2;
+        // 
+        // The indent_* variables MUST be of type int.  They will be
+        // passed into fprintf().  Unlike the rest of these variables,
+        // the program can compile with garbage.
+        auto s = &c->cstruct;
+        fprintf(f, "\n%*s{", indent_0, "");
+        for (size_t i = 0; i < s->count; ++i)
+          {
+            char       *lval = s->lvalv[i];
+            EmitConfig *rval = &s->rvalv[i];
+    
+            fprintf(f, "\n%*s.%s = ", indent_1, "", lval);
+            emit__clayconfig(f, rval, indent_2);
+            fprintf(f, ",");
+          }
+    
+        fprintf(f, "\n%*s}", indent_0, "");
+      }
+    while (false)
+  )
+
+X
+  (
+    funcall,
+    struct EmitFuncall
+      {
+        char       *func;
+        char      **argv;
+        size_t      argc;
+      },
+    do
+      {
+        // This code snippet should only ever appear once in this code
+        // base, which is in the EMITTER subsystem.  For everyone else
+        // this is an irrelevant single-use macro.  To #include this
+        // file, the following variables should exist somewhere in
+        // scope.  They had also better be the right type.
+        // 
+        //     FILE *f;
+        //     EmitConfig *c;
+        //     int indent_0, indent_1, indent_2;
+        // 
+        // The indent_* variables MUST be of type int.  They will be
+        // passed into fprintf().  Unlike the rest of these variables,
+        // the program can compile with garbage.
+        auto fn = &c->funcall;
+        fprintf(f, "%s(", fn->func);
+        for (size_t i = 0; i < fn->argc; ++i)
+          {
+            char *arg = fn->argv[i];
+            fprintf(f, "%s", arg);
+            if (i+1 < fn->argc)
+              {
+                fprintf(f, ", ");
+              }
+          }
+        fprintf(f, ")");
+      }
+    while (false)
+  )
+
+X
+  (
+    identifier,
+    struct EmitIdentifier
+      {
+        char *identifier;
+      },
+    do
+      {
+        // This code snippet should only ever appear once in this code
+        // base, which is in the EMITTER subsystem.  For everyone else
+        // this is an irrelevant single-use macro.  To #include this
+        // file, the following variables should exist somewhere in
+        // scope.  They had also better be the right type.
+        // 
+        //     FILE *f;
+        //     EmitConfig *c;
+        //     int indent_0, indent_1, indent_2;
+        // 
+        // The indent_* variables MUST be of type int.  They will be
+        // passed into fprintf().  Unlike the rest of these variables,
+        // the program can compile with garbage.
+        auto i = &c->identifier;
+        fprintf(f, "%s", i->identifier);
+      }
+    while (false)
+  )

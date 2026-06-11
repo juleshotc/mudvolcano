@@ -1,0 +1,190 @@
+// element.def  -*- mode: c; buffer-read-only: t; -*-
+
+X
+  (
+    clay,
+    struct EmitElementClay
+      {
+        EmitID       *id;
+        EmitConfig   *config;
+        EmitChildren *children;
+      }
+    ,
+    do
+      {
+        // This code snippet should only ever appear once in this code
+        // base, which is in the EMITTER subsystem.  For everyone else
+        // this is an irrelevant single-use macro.  To #include this
+        // file, the following variables should exist somewhere in
+        // scope.  They had also better be the right type.
+        // 
+        //     FILE *f;
+        //     EmitElement *e;
+        //     size_t iteration;
+        //     int indent_0, indent_1, indent_2;
+        // 
+        // The indent_* variables MUST be of type int.  They will be
+        // passed into fprintf().  Unlike the rest of these variables,
+        // the program can compile with garbage.
+    
+        auto c = &e->clay;
+    
+        fprintf(f, "%*sCLAY(", indent_0, "");
+        emit__clayid(f, c->id);
+        fprintf(f, ", ");
+    
+        // CLAY(CLAY_ID("Name"),  indent_0 (!)
+    
+        emit__clayconfig(f, c->config, indent_1);
+        fprintf(f, ")");
+    
+        // CLAY(CLAY_ID("Name"),  indent_0
+        //   {                    indent_1 (!)
+        //     .layout = { ... }, indent_2 (!)
+        //   })                   indent_1 (!)
+    
+        if (c->children->count == 0)
+          {
+            fprintf(f, " {}\n");
+    
+            // CLAY(CLAY_ID("Name"),  indent_0
+            //   {                    indent_1
+            //     .layout = { ... }, indent_2
+            //   }) {}                indent_1
+          }
+        else
+          {
+            fprintf(f, "\n%*s{\n", indent_1, "");
+            for (size_t i = 0; i < c->children->count; ++i)
+              {
+                emit__element(f, &c->children->array[i], iteration + 1);
+              }
+    
+            fprintf(f, "%*s}\n", indent_1, "");
+    
+            // CLAY(CLAY_ID("Name"),  indent_0
+            //   {                    indent_1
+            //     .layout = { ... }, indent_2
+            //   })                   indent_1
+            //   {                    indent_1      (!)
+            //     CLAY(...) {...}    iteration + 1 (!)
+            //   }                    indent_1      (!)
+          }
+      }
+    while (false)
+  )
+
+X
+  (
+    clay_auto_id,
+    struct EmitElementClayAutoID
+      {
+        EmitConfig   *config;
+        EmitChildren *children;
+      }
+    ,
+    do
+      {
+        // This code snippet should only ever appear once in this code
+        // base, which is in the EMITTER subsystem.  For everyone else
+        // this is an irrelevant single-use macro.  To #include this
+        // file, the following variables should exist somewhere in
+        // scope.  They had also better be the right type.
+        // 
+        //     FILE *f;
+        //     EmitElement *e;
+        //     size_t iteration;
+        //     int indent_0, indent_1, indent_2;
+        // 
+        // The indent_* variables MUST be of type int.  They will be
+        // passed into fprintf().  Unlike the rest of these variables,
+        // the program can compile with garbage.
+    
+        auto c = &e->clay_auto_id;
+    
+        fprintf(f, "%*sCLAY_AUTO_ID\n", indent_0, "");
+        fprintf(f, "%*s(", indent_1, "");
+        emit__clayconfig(f, c->config, indent_2);
+        fprintf(f, "\n%*s)", indent_1, "");
+    
+    
+        // CLAY_AUTO_ID           indent_0
+        //   ({                   indent_1
+        //     .layout = { ... }, indent_2 (!)
+        //   })                   indent_1 (!)
+    
+        if (c->children->count == 0)
+          {
+            fprintf(f, " {}\n");
+    
+            // CLAY_AUTO_ID           indent_0
+            //   ({                   indent_1
+            //     .layout = { ... }, indent_2
+            //   }) {}                indent_1
+          }
+        else
+          {
+            fprintf(f, "\n%*s{\n", indent_1, "");
+            for (size_t i = 0; i < c->children->count; ++i)
+              {
+                emit__element(f, &c->children->array[i], iteration + 1);
+              }
+    
+            fprintf(f, "%*s}\n", indent_1, "");
+    
+            // CLAY_AUTO_ID           indent_0
+            //   ({                   indent_1
+            //     .layout = { ... }, indent_2
+            //   })                   indent_1
+            //   {                    indent_1      (!)
+            //     CLAY(...) {...}    iteration + 1 (!)
+            //   }                    indent_1      (!)
+          }
+      }
+    while (false)
+  )
+
+X
+  (
+    clay_text,
+    struct EmitElementClayText
+      {
+        EmitString *string;
+        EmitConfig *config;
+      }
+    ,
+    do
+      {
+        // This code snippet should only ever appear once in this code
+        // base, which is in the EMITTER subsystem.  For everyone else
+        // this is an irrelevant single-use macro.  To #include this
+        // file, the following variables should exist somewhere in
+        // scope.  They had also better be the right type.
+        // 
+        //     FILE *f;
+        //     EmitElement *e;
+        //     size_t iteration;
+        //     int indent_0, indent_1, indent_2;
+        // 
+        // The indent_* variables MUST be of type int.  They will be
+        // passed into fprintf().  Unlike the rest of these variables,
+        // the program can compile with garbage.
+    
+        auto c = &e->clay_text;
+    
+        fprintf(f, "%*sCLAY_TEXT(", indent_0, "");
+        emit__claystring(f, c->string);
+    
+        // CLAY_TEXT(CLAY_STRING("literal"),  indent_0 (!)
+    
+        fprintf(f, ", ");
+        emit__clayconfig(f, c->config, indent_2);
+        fprintf(f, ");\n");
+    
+        // CLAY_TEXT(CLAY_STRING("literal"),  indent_0
+        //   {                                indent_1 (!)
+        //     .fontId = ...,                 indent_2 (!)
+        //   });                              indent_1 (!)
+      }
+    while (false)
+  )

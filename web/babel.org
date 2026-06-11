@@ -1,0 +1,1063 @@
+#+TITLE: Mud Volcano
+#+AUTHOR: juleshotc <julesdelacruz49@gmail.com>
+#+OPTIONS: toc:t num:nil
+#+PROPERTY: header-args :noweb no-export
+#+STARTUP: fnadjust
+
+* Emitter Subsystem
+** Printing Elements
+*** File Layout
+
+It's hard to know where to start so break it down. An emitter is at the end of the day a function. Start there.
+
+#+begin_src c :noweb-ref emitter.h/functions
+// Non-nullable.   IO side-effect.  Print e as valid clay code to f.
+void emit_element(FILE *f, EmitElement *e);
+#+end_src
+
+Right now I need =FILE= and =EmitElement= to exist.
+
+#+begin_src c :noweb-ref emitter.h/includes
+#include <stdio.h> // FILE
+#+end_src
+
+#+begin_src c :noweb-ref emitter.h/typedefs
+typedef struct EmitElement EmitElement;
+#+end_src
+
+*** =EmitElement=
+
+There are three main kinds of declarations in =clay= that I have to emit.
+
+#+begin_src c
+CLAY( $id, $config ) { $children }
+CLAY_AUTO_ID( $config ) { $children }
+CLAY_TEXT( $string, { $config });
+#+end_src
+
+I'll go one by one implementing each.
+
+*** Emitting =CLAY=
+
+#+begin_src c :noweb-ref clay/struct
+struct EmitElementClay
+  {
+    EmitID       *id;
+    EmitConfig   *config;
+    EmitChildren *children;
+  }
+
+#+end_src
+
+#+begin_src c :noweb-ref clay/print
+do
+  {
+    // <<clay_*/print/preamble>>
+
+    auto c = &e->clay;
+
+    fprintf(f, "%*sCLAY(", indent_0, "");
+    emit__clayid(f, c->id);
+    fprintf(f, ", ");
+
+    // CLAY(CLAY_ID("Name"),  indent_0 (!)
+
+    emit__clayconfig(f, c->config, indent_1);
+    fprintf(f, ")");
+
+    // CLAY(CLAY_ID("Name"),  indent_0
+    //   {                    indent_1 (!)
+    //     .layout = { ... }, indent_2 (!)
+    //   })                   indent_1 (!)
+
+    if (c->children->count == 0)
+      {
+        fprintf(f, " {}\n");
+
+        // CLAY(CLAY_ID("Name"),  indent_0
+        //   {                    indent_1
+        //     .layout = { ... }, indent_2
+        //   }) {}                indent_1
+      }
+    else
+      {
+        fprintf(f, "\n%*s{\n", indent_1, "");
+        for (size_t i = 0; i < c->children->count; ++i)
+          {
+            emit__element(f, &c->children->array[i], iteration + 1);
+          }
+
+        fprintf(f, "%*s}\n", indent_1, "");
+
+        // CLAY(CLAY_ID("Name"),  indent_0
+        //   {                    indent_1
+        //     .layout = { ... }, indent_2
+        //   })                   indent_1
+        //   {                    indent_1      (!)
+        //     CLAY(...) {...}    iteration + 1 (!)
+        //   }                    indent_1      (!)
+      }
+  }
+while (false)
+#+end_src
+
+*** Emitting =CLAY_AUTO_ID=
+
+#+begin_src c :noweb-ref clay_auto_id/struct
+struct EmitElementClayAutoID
+  {
+    EmitConfig   *config;
+    EmitChildren *children;
+  }
+
+#+end_src
+
+#+begin_src c :noweb-ref clay_auto_id/print
+do
+  {
+    // <<clay_*/print/preamble>>
+
+    auto c = &e->clay_auto_id;
+
+    fprintf(f, "%*sCLAY_AUTO_ID\n", indent_0, "");
+    fprintf(f, "%*s(", indent_1, "");
+    emit__clayconfig(f, c->config, indent_2);
+    fprintf(f, "\n%*s)", indent_1, "");
+
+
+    // CLAY_AUTO_ID           indent_0
+    //   ({                   indent_1
+    //     .layout = { ... }, indent_2 (!)
+    //   })                   indent_1 (!)
+
+    if (c->children->count == 0)
+      {
+        fprintf(f, " {}\n");
+
+        // CLAY_AUTO_ID           indent_0
+        //   ({                   indent_1
+        //     .layout = { ... }, indent_2
+        //   }) {}                indent_1
+      }
+    else
+      {
+        fprintf(f, "\n%*s{\n", indent_1, "");
+        for (size_t i = 0; i < c->children->count; ++i)
+          {
+            emit__element(f, &c->children->array[i], iteration + 1);
+          }
+
+        fprintf(f, "%*s}\n", indent_1, "");
+
+        // CLAY_AUTO_ID           indent_0
+        //   ({                   indent_1
+        //     .layout = { ... }, indent_2
+        //   })                   indent_1
+        //   {                    indent_1      (!)
+        //     CLAY(...) {...}    iteration + 1 (!)
+        //   }                    indent_1      (!)
+      }
+  }
+while (false)
+#+end_src
+
+*** Emitting =CLAY_TEXT=
+
+#+begin_src c :noweb-ref clay_text/struct
+struct EmitElementClayText
+  {
+    EmitString *string;
+    EmitConfig *config;
+  }
+
+#+end_src
+
+#+begin_src c :noweb-ref clay_text/print
+do
+  {
+    // <<clay_*/print/preamble>>
+
+    auto c = &e->clay_text;
+
+    fprintf(f, "%*sCLAY_TEXT(", indent_0, "");
+    emit__claystring(f, c->string);
+
+    // CLAY_TEXT(CLAY_STRING("literal"),  indent_0 (!)
+
+    fprintf(f, ", ");
+    emit__clayconfig(f, c->config, indent_2);
+    fprintf(f, ");\n");
+
+    // CLAY_TEXT(CLAY_STRING("literal"),  indent_0
+    //   {                                indent_1 (!)
+    //     .fontId = ...,                 indent_2 (!)
+    //   });                              indent_1 (!)
+  }
+while (false)
+#+end_src
+
+*** File Usage
+
+#+begin_src c :noweb-ref emitter.h/structs
+struct EmitElement
+  {
+
+    union
+      {
+
+#define X(xtok, xstruct, xprint) xstruct xtok;
+#include "x-macro/element.def"
+#undef X
+
+      };
+
+    enum
+      {
+
+#define X(xtok, xstruct, xprint) ELEMENT_KIND_##xtok,
+#include "x-macro/element.def"
+#undef X
+
+      }
+    kind;
+
+  };
+
+#+end_src
+
+*** Pretty Printing Requirements
+
+To pretty-print =CLAY_*= declarations I need a file to print to, a thing to print, and indentation levels. For recursion I will also need an accumulator to guard against an overflow. I will stick a comment above each block explaining the situation.
+
+#+begin_src text :noweb-ref clay_*/print/preamble
+This code snippet should only ever appear once in this code
+base, which is in the EMITTER subsystem.  For everyone else
+this is an irrelevant single-use macro.  To #include this
+file, the following variables should exist somewhere in
+scope.  They had also better be the right type.
+
+    FILE *f;
+    EmitElement *e;
+    size_t iteration;
+    int indent_0, indent_1, indent_2;
+
+The indent_* variables MUST be of type int.  They will be
+passed into fprintf().  Unlike the rest of these variables,
+the program can compile with garbage.
+#+end_src
+
+Nobody will read this. This isn't a library so there's no incentive. But I can at least say that I put it there, and that's what counts.
+
+*** =emit_element()=
+
+#+begin_src c :noweb-ref emitter.c/function-definitions
+static
+void emit__element(FILE *f, EmitElement *e, size_t iteration)
+{
+  assert(iteration < 1000 && "Overrun: check for cyclic relationship");
+  assert(f != nullptr);
+  assert(e != nullptr);
+
+  int indent_0 = s_indent + (iteration * (s_indent * 2));
+  int indent_1 = s_indent + indent_0;
+  int indent_2 = s_indent + indent_1;
+
+  switch (e->kind)
+    {
+      default: assert(false && "Unrecognized kind");
+
+#define X(xtok, xstruct, xprint) case ELEMENT_KIND_##xtok: xprint; break;
+#include "x-macro/element.def"
+#undef X
+
+    }
+}
+
+void emit_element(FILE *f, EmitElement *e)
+{
+  emit__element(f, e, 0);
+}
+
+#+end_src
+
+** Printing Attributes
+*** =EmitChldren=
+
+#+begin_src c
+CLAY( $id, $config ) { $children }
+CLAY_AUTO_ID( $config ) { $children }
+CLAY_TEXT( $string, { $config });
+#+end_src
+
+The previous part implemented printing behavior for three things. =CLAY=, =CLAY_AUTO_ID=, and =CLAY_TEXT=. But to do that I call functions that don't yet exist on structures that haven't been defined.
+
+#+begin_src c
+for (size_t i = 0; i < c->children.count; ++i)
+  {
+    emit__element(f, &c->children.array[i], iteration + 1);
+  }
+#+end_src
+
+Here's an example. I depend on =EmitChildren= holding an array of =EmitElement=. I can write that up so it's true.
+
+#+begin_src c :noweb-ref emitter.h/structs
+struct EmitChildren
+  {
+    EmitElement *array;
+    size_t count;
+  };
+
+#+end_src
+
+#+begin_src c :noweb-ref emitter.h/typedefs
+typedef struct EmitChildren EmitChildren;
+#+end_src
+
+#+begin_src c :noweb-ref emitter.h/includes
+#include <stddef.h> // size_t
+#+end_src
+
+And that's it. No other work needed. The rest won't be so easy to write though. Here are their signatures.
+
+#+begin_src c :noweb-ref emitter.c/function-prototypes
+static void emit__clayid    (FILE *f, EmitID *id);
+static void emit__clayconfig(FILE *f, EmitConfig *c, int indent);
+static void emit__claystring(FILE *f, EmitString *s);
+#+end_src
+
+** Clay String Declarations
+*** Declaration Examples
+
+The simplest thing to implement here is =emit__string=. There's three kinds of =CLAY_STRING= declarations.
+
+#+begin_src c
+CLAY_STRING("literal")       // Clay_String from a string literal only.
+CLAY_STRING_CONST("literal") // Same, but as a constant initializer (file scope).
+(Clay_String){ .length = strlen(s), .chars = s } // runtime string
+#+end_src
+
+This is much simpler than the element declarations. It doesn't even require a newline.
+
+*** Emitting =CLAY_STRING=
+
+#+begin_src c :noweb-ref clay_string/struct
+struct
+  {
+    char *literal;
+  }
+#+end_src
+
+#+begin_src c :noweb-ref clay_string/print
+do
+  {
+    // <<clay_string_*/print/preamble>>
+    auto c = &s->clay_string;
+    fprintf(f, "CLAY_STRING(\"%s\")", c->literal);
+  }
+while (false)
+#+end_src
+
+*** Emitting =CLAY_STRING_CONST=
+
+#+begin_src c :noweb-ref clay_string_const/struct
+struct
+  {
+    char *literal;
+  }
+#+end_src
+
+#+begin_src c :noweb-ref clay_string_const/print
+do
+  {
+    // <<clay_string_*/print/preamble>>
+    auto c = &s->clay_string_const;
+    fprintf(f, "CLAY_STRING_CONST(\"%s\")", c->literal);
+  }
+while (false)
+#+end_src
+
+*** Emitting Runtime String
+
+This isn't really something to emit. If you know the characters at compile time you don't need this. There would have to be some underlying logic there. So actually, this one should just be an identifier.
+
+#+begin_src c :noweb-ref clay_string_manual/struct
+struct
+  {
+    char *identifier;
+  }
+#+end_src
+#+begin_src c :noweb-ref clay_string_manual/print
+do
+  {
+    // <<clay_string_*/print/preamble>>
+    auto c = &s->clay_string_manual;
+    fprintf(f, "%s", c->identifier);
+  }
+while (false)
+#+end_src
+
+*** =EmitString= Preamble
+
+#+begin_src text :noweb-ref clay_string_*/print/preamble
+This code snippet should only ever appear once in this code
+base, which is in the EMITTER subsystem.  For everyone else
+this is an irrelevant single-use macro.  To #include this
+file, the following variables of the following types should
+exist somewhere in scope.
+
+    FILE *f;
+    EmitString *s;
+#+end_src
+
+*** =EmitString=
+
+#+begin_src c :noweb-ref emitter.h/typedefs
+typedef struct EmitString EmitString;
+#+end_src
+
+#+begin_src c :noweb-ref emitter.h/structs
+struct EmitString
+  {
+    union
+      {
+
+#define X(xtok, xstruct, xformat) xstruct xtok;
+#include "x-macro/claystring.def"
+#undef X
+
+      };
+    enum
+      {
+
+#define X(xtok, xstruct, xformat) STRING_KIND_##xtok,
+#include "x-macro/claystring.def"
+#undef X
+
+      }
+    kind;
+  };
+
+#+end_src
+
+#+begin_src c :noweb-ref emitter.c/function-definitions
+static
+void emit__claystring(FILE *f, EmitString *s)
+{
+  assert(f);
+  assert(s);
+
+  switch (s->kind)
+    {
+      default: assert(false && "Unreachable kind");
+
+#define X(xtok, xstruct, xprint) case STRING_KIND_##xtok: xprint; break;
+#include "x-macro/claystring.def"
+#undef X
+
+    }
+}
+
+#+end_src
+
+** Printing IDs
+*** All IDs
+
+The ID is only slightly more complicated than a =CLAY_STRING= declaration. It only lives on one line so there is no need for indenting logic.
+
+#+begin_src c
+CLAY_ID("label")                     // string literal
+CLAY_IDI("label", index)             // literal + integer (loop iterations)
+CLAY_SID(clayString)                 // dynamic Clay_String
+CLAY_SIDI(clayString, index)         // dynamic + integer
+CLAY_ID_LOCAL("label")               // hashed against current open element
+CLAY_IDI_LOCAL("label", index)       // same, plus integer
+CLAY_SID_LOCAL(clayString)           // local, dynamic
+CLAY_SIDI_LOCAL(clayString, index)   // local, dynamic, indexed
+#+end_src
+
+What follows is the most brain-dead repetitive programming you will ever see. I do not recommend you read through any of it at all. Click [[skip-clay-id-definitions][here]] to skip through it.
+
+*** =CLAY_ID=
+
+#+begin_src c :noweb-ref emit_id/struct
+struct
+  {
+    char *label;
+  }
+#+end_src
+
+#+begin_src c :noweb-ref emit_id/print
+do
+  {
+    // <<id_*/print/preamble>>
+
+    fprintf(f, "CLAY_ID(\"%s\")", id->id.label);
+  }
+while (false)
+#+end_src
+
+*** =CLAY_IDI=
+
+#+begin_src c :noweb-ref emit_idi/struct
+struct
+  {
+    char *label;
+    char *index;
+  }
+#+end_src
+
+#+begin_src c :noweb-ref emit_idi/print
+do
+  {
+    // <<id_*/print/preamble>>
+
+    fprintf(f, "CLAY_IDI(\"%s\", %s)", id->idi.label, id->idi.index);
+  }
+while (false)
+#+end_src
+
+*** =CLAY_SID=
+
+#+begin_src c :noweb-ref emit_sid/struct
+struct
+  {
+    EmitString *clay_string;
+  }
+#+end_src
+
+#+begin_src c :noweb-ref emit_sid/print
+do
+  {
+    // <<id_*/print/preamble>>
+
+    fprintf(f, "CLAY_SID(");
+    emit__claystring(f, id->sid.clay_string);
+    fprintf(f, ")");
+  }
+while (false)
+#+end_src
+
+*** =CLAY_SIDI=
+
+#+begin_src c :noweb-ref emit_sidi/struct
+struct
+  {
+    EmitString *clay_string;
+    char *index;
+  }
+#+end_src
+
+#+begin_src c :noweb-ref emit_sidi/print
+do
+  {
+    // <<id_*/print/preamble>>
+
+    fprintf(f, "CLAY_SIDI(");
+    emit__claystring(f, id->sidi.clay_string);
+    fprintf(f, ", %s)", id->sidi.index);
+  }
+while (false)
+#+end_src
+
+*** =CLAY_ID_LOCAL=
+
+#+begin_src c :noweb-ref emit_id_local/struct
+struct
+  {
+    char *label;
+  }
+#+end_src
+
+#+begin_src c :noweb-ref emit_id_local/print
+do
+  {
+    // <<id_*/print/preamble>>
+
+    fprintf(f, "CLAY_ID_LOCAL(\"%s\")", id->id_local.label);
+  }
+while (false)
+#+end_src
+
+*** =CLAY_IDI_LOCAL=
+
+#+begin_src c :noweb-ref emit_idi_local/struct
+struct
+  {
+    char *label;
+    char *index;
+  }
+#+end_src
+
+#+begin_src c :noweb-ref emit_idi_local/print
+do
+  {
+    // <<id_*/print/preamble>>
+
+    fprintf(f, "CLAY_IDI_LOCAL(\"%s\", %s)", id->idi_local.label, id->idi_local.index);
+  }
+while (false)
+#+end_src
+
+*** =CLAY_SID_LOCAL=
+
+#+begin_src c :noweb-ref emit_sid_local/struct
+struct
+  {
+    EmitString *clay_string;
+  }
+#+end_src
+
+#+begin_src c :noweb-ref emit_sid_local/print
+do
+  {
+    // <<id_*/print/preamble>>
+
+    fprintf(f, "CLAY_SID_LOCAL(");
+    emit__claystring(f, id->sid_local.clay_string);
+    fprintf(f, ")");
+  }
+while (false)
+#+end_src
+
+*** =CLAY_SIDI_LOCAL=
+
+#+begin_src c :noweb-ref emit_sidi_local/struct
+struct
+  {
+    EmitString *clay_string;
+    char *index;
+  }
+#+end_src
+
+#+begin_src c :noweb-ref emit_sidi_local/print
+do
+  {
+    // <<id_*/print/preamble>>
+
+    fprintf(f, "CLAY_SIDI_LOCAL(");
+    emit__claystring(f, id->sidi_local.clay_string);
+    fprintf(f, ", %s)", id->sidi_local.index);
+  }
+while (false)
+#+end_src
+
+<<skip-clay-id-definitions>>That ends every ID definition. That was not fun.
+
+*** Preamble
+
+#+begin_src text :noweb-ref id_*/print/preamble
+This code snippet should only ever appear once in this code
+base, which is in the EMITTER subsystem.  For everyone else
+this is an irrelevant single-use macro.  To #include this
+file, the following variables of the following types should
+exist somewhere in scope.
+
+    FILE *f;
+    EmitID *id;
+#+end_src
+
+*** =EmitID=
+
+#+begin_src c :noweb-ref emitter.h/typedefs
+typedef struct EmitID EmitID;
+#+end_src
+
+#+begin_src c :noweb-ref emitter.h/structs
+struct EmitID
+  {
+    union
+      {
+
+#define X(xtok, xstruct, xformat) xstruct xtok;
+#include "x-macro/id.def"
+#undef X
+
+      };
+    enum
+      {
+
+#define X(xtok, xstruct, xformat) ID_KIND_##xtok,
+#include "x-macro/id.def"
+#undef X
+
+      }
+    kind;
+  };
+
+#+end_src
+
+*** =emit__clayid=
+
+#+begin_src c :noweb-ref emitter.c/function-definitions
+static
+void emit__clayid(FILE *f, EmitID *id)
+{
+  assert(f  != nullptr);
+  assert(id != nullptr);
+
+  switch (id->kind)
+    {
+      default: assert(false && "Unrecognized kind");
+
+#define X(xtok, xstruct, xprint) case ID_KIND_##xtok: xprint; break;
+#include "x-macro/id.def"
+#undef X
+
+    }
+}
+
+#+end_src
+
+** =EmitConfig=
+*** =EmitCStruct=
+
+The list of possible configurations in =Clay= is massive, and they vary too much. Also the user is free to assign the configuration to a predefined variable anyway. So what kind of configurations are there? Really it's limited by what an r-value is.
+
+*** Identifier
+
+A configuration can be some word, like =CLAY(CLAY_ID("background"), bg_config) {}=.
+
+#+begin_src c :noweb-ref identifier/struct
+struct EmitIdentifier
+  {
+    char *identifier;
+  }
+#+end_src
+
+#+begin_src c :noweb-ref identifier/print
+do
+  {
+    // <<config_*/print/preamble>>
+    auto i = &c->identifier;
+    fprintf(f, "%s", i->identifier);
+  }
+while (false)
+#+end_src
+
+*** Function Call
+
+There is also the function call which returns something useful, like =CLAY(CLAY_ID("background"), get_config()) {}=.
+
+#+begin_src c :noweb-ref funcall/struct
+struct EmitFuncall
+  {
+    char       *func;
+    char      **argv;
+    size_t      argc;
+  }
+#+end_src
+
+#+begin_src c :noweb-ref funcall/print
+do
+  {
+    // <<config_*/print/preamble>>
+    auto fn = &c->funcall;
+    fprintf(f, "%s(", fn->func);
+    for (size_t i = 0; i < fn->argc; ++i)
+      {
+        char *arg = fn->argv[i];
+        fprintf(f, "%s", arg);
+        if (i+1 < fn->argc)
+          {
+            fprintf(f, ", ");
+          }
+      }
+    fprintf(f, ")");
+  }
+while (false)
+#+end_src
+
+*** C Structure
+
+And, of course, a configuration can be a =struct=, which is the canonical main example used in =CLAY(CLAY_ID("background"), { .layout = { ... }}) {}=.
+
+#+begin_src c
+{
+  .lval = rval,
+  .lval = rval,
+  .lval = rval,
+  // ...
+}
+#+end_src
+
+A =struct= should look like this, though it's complicated by the fact that an r-value can be more than just an identifier. It can also be a data structure or a function call. But that tagged union is already defined inside =EmitConfig=.
+
+#+begin_src c :noweb-ref cstruct/struct
+struct EmitCStruct
+  {
+    char       **lvalv;
+    EmitConfig  *rvalv;
+    size_t count;
+  }
+#+end_src
+
+#+begin_src c :noweb-ref cstruct/print
+do
+  {
+    // <<config_*/print/preamble>>
+    auto s = &c->cstruct;
+    fprintf(f, "\n%*s{", indent_0, "");
+    for (size_t i = 0; i < s->count; ++i)
+      {
+        char       *lval = s->lvalv[i];
+        EmitConfig *rval = &s->rvalv[i];
+
+        fprintf(f, "\n%*s.%s = ", indent_1, "", lval);
+        emit__clayconfig(f, rval, indent_2);
+        fprintf(f, ",");
+      }
+
+    fprintf(f, "\n%*s}", indent_0, "");
+  }
+while (false)
+#+end_src
+
+*** =emit__clayconfig=
+
+#+begin_src c :noweb-ref emitter.c/function-definitions
+static
+void emit__clayconfig(FILE *f, EmitConfig *c, int indent_0)
+{
+  assert(indent_0 < 8000 && "Overrun: check for cyclic relationship");
+  assert(f != nullptr);
+  assert(c != nullptr);
+
+  int indent_1 = s_indent + indent_0;
+  int indent_2 = s_indent + indent_1;
+
+  switch (c->kind)
+    {
+      default: assert(false && "Unrecognized kind");
+
+#define X(xtok, xstruct, xprint) case CONFIG_KIND_##xtok: xprint; break;
+#include "x-macro/config.def"
+#undef X
+
+    }
+}
+
+#+end_src
+
+*** =EmitConfig=
+
+#+begin_src c :noweb-ref emitter.h/typedefs
+typedef struct EmitConfig EmitConfig;
+#+end_src
+
+#+begin_src c :noweb-ref emitter.h/structs
+struct EmitConfig
+  {
+    struct
+      {
+
+#define X(xtok, xstruct, xformat) xstruct xtok;
+#include "x-macro/config.def"
+#undef X
+
+      };
+
+    enum
+      {
+
+#define X(xtok, xstruct, xformat) CONFIG_KIND_##xtok,
+#include "x-macro/config.def"
+#undef X
+
+      }
+    kind;
+
+  };
+
+#+end_src
+
+*** Preamble
+
+#+begin_src text :noweb-ref config_*/print/preamble
+This code snippet should only ever appear once in this code
+base, which is in the EMITTER subsystem.  For everyone else
+this is an irrelevant single-use macro.  To #include this
+file, the following variables should exist somewhere in
+scope.  They had also better be the right type.
+
+    FILE *f;
+    EmitConfig *c;
+    int indent_0, indent_1, indent_2;
+
+The indent_* variables MUST be of type int.  They will be
+passed into fprintf().  Unlike the rest of these variables,
+the program can compile with garbage.
+#+end_src
+
+** File Layouts
+
+#+begin_src c :tangle ../src/emitter.c
+// emitter.c  -*- mode: c; buffer-read-only: t; -*-
+
+#include "emitter.h"
+#include <assert.h>
+
+static constexpr int s_indent = 2;
+
+// function prototypes
+<<emitter.c/function-prototypes>>
+
+// function definitions
+<<emitter.c/function-definitions>>
+#+end_src
+
+#+begin_src c :tangle ../src/emitter.h
+// emitter.h  -*- mode: c; buffer-read-only: t; -*-
+#ifndef JH__MUD_VOLCANO__EMITTER__H
+#define JH__MUD_VOLCANO__EMITTER__H
+
+<<emitter.h/includes>>
+
+// typedefs
+
+<<emitter.h/typedefs>>
+
+// structs
+
+<<emitter.h/structs>>
+
+<<emitter.h/functions>>
+
+#endif // ifndef JH__MUD_VOLCANO__EMITTER__H
+#+end_src
+
+#+begin_src c :tangle ../src/x-macro/element.def
+// element.def  -*- mode: c; buffer-read-only: t; -*-
+
+X
+  (
+    clay,
+    <<clay/struct>>,
+    <<clay/print>>
+  )
+
+X
+  (
+    clay_auto_id,
+    <<clay_auto_id/struct>>,
+    <<clay_auto_id/print>>
+  )
+
+X
+  (
+    clay_text,
+    <<clay_text/struct>>,
+    <<clay_text/print>>
+  )
+#+end_src
+
+*** =claystring.def=
+
+#+begin_src c :tangle ../src/x-macro/claystring.def
+// claystring.def  -*- mode: c; buffer-read-only: t; -*-
+
+X
+  (
+    clay_string,
+    <<clay_string/struct>>,
+    <<clay_string/print>>
+  )
+
+X
+  (
+    clay_string_const,
+    <<clay_string_const/struct>>,
+    <<clay_string_const/print>>
+  )
+
+X
+  (
+    clay_string_manual,
+    <<clay_string_manual/struct>>,
+    <<clay_string_manual/print>>
+  )
+#+end_src
+
+#+begin_src c :tangle ../src/x-macro/id.def
+// id.def  -*- mode: c; buffer-read-only: t; -*-
+
+X
+  (
+    id,
+    <<emit_id/struct>>,
+    <<emit_id/print>>
+  )
+
+X
+  (
+    idi,
+    <<emit_idi/struct>>,
+    <<emit_idi/print>>
+  )
+
+X
+  (
+    sid,
+    <<emit_sid/struct>>,
+    <<emit_sid/print>>
+  )
+
+X
+  (
+    sidi,
+    <<emit_sidi/struct>>,
+    <<emit_sidi/print>>
+  )
+
+X
+  (
+    id_local,
+    <<emit_id_local/struct>>,
+    <<emit_id_local/print>>
+  )
+
+X
+  (
+    idi_local,
+    <<emit_idi_local/struct>>,
+    <<emit_idi_local/print>>
+  )
+
+X
+  (
+    sid_local,
+    <<emit_sid_local/struct>>,
+    <<emit_sid_local/print>>
+  )
+
+X
+  (
+    sidi_local,
+    <<emit_sidi_local/struct>>,
+    <<emit_sidi_local/print>>
+  )
+#+end_src
+
+#+begin_src c :tangle ../src/x-macro/config.def :nowev
+// config.def  -*- mode: c; buffer-read-only: t; -*-
+
+X
+  (
+    cstruct,
+    <<cstruct/struct>>,
+    <<cstruct/print>>
+  )
+
+X
+  (
+    funcall,
+    <<funcall/struct>>,
+    <<funcall/print>>
+  )
+
+X
+  (
+    identifier,
+    <<identifier/struct>>,
+    <<identifier/print>>
+  )
+#+end_src

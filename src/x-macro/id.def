@@ -1,0 +1,197 @@
+// id.def  -*- mode: c; buffer-read-only: t; -*-
+
+X
+  (
+    id,
+    struct
+      {
+        char *label;
+      },
+    do
+      {
+        // This code snippet should only ever appear once in this code
+        // base, which is in the EMITTER subsystem.  For everyone else
+        // this is an irrelevant single-use macro.  To #include this
+        // file, the following variables of the following types should
+        // exist somewhere in scope.
+        // 
+        //     FILE *f;
+        //     EmitID *id;
+    
+        fprintf(f, "CLAY_ID(\"%s\")", id->id.label);
+      }
+    while (false)
+  )
+
+X
+  (
+    idi,
+    struct
+      {
+        char *label;
+        char *index;
+      },
+    do
+      {
+        // This code snippet should only ever appear once in this code
+        // base, which is in the EMITTER subsystem.  For everyone else
+        // this is an irrelevant single-use macro.  To #include this
+        // file, the following variables of the following types should
+        // exist somewhere in scope.
+        // 
+        //     FILE *f;
+        //     EmitID *id;
+    
+        fprintf(f, "CLAY_IDI(\"%s\", %s)", id->idi.label, id->idi.index);
+      }
+    while (false)
+  )
+
+X
+  (
+    sid,
+    struct
+      {
+        EmitString *clay_string;
+      },
+    do
+      {
+        // This code snippet should only ever appear once in this code
+        // base, which is in the EMITTER subsystem.  For everyone else
+        // this is an irrelevant single-use macro.  To #include this
+        // file, the following variables of the following types should
+        // exist somewhere in scope.
+        // 
+        //     FILE *f;
+        //     EmitID *id;
+    
+        fprintf(f, "CLAY_SID(");
+        emit__claystring(f, id->sid.clay_string);
+        fprintf(f, ")");
+      }
+    while (false)
+  )
+
+X
+  (
+    sidi,
+    struct
+      {
+        EmitString *clay_string;
+        char *index;
+      },
+    do
+      {
+        // This code snippet should only ever appear once in this code
+        // base, which is in the EMITTER subsystem.  For everyone else
+        // this is an irrelevant single-use macro.  To #include this
+        // file, the following variables of the following types should
+        // exist somewhere in scope.
+        // 
+        //     FILE *f;
+        //     EmitID *id;
+    
+        fprintf(f, "CLAY_SIDI(");
+        emit__claystring(f, id->sidi.clay_string);
+        fprintf(f, ", %s)", id->sidi.index);
+      }
+    while (false)
+  )
+
+X
+  (
+    id_local,
+    struct
+      {
+        char *label;
+      },
+    do
+      {
+        // This code snippet should only ever appear once in this code
+        // base, which is in the EMITTER subsystem.  For everyone else
+        // this is an irrelevant single-use macro.  To #include this
+        // file, the following variables of the following types should
+        // exist somewhere in scope.
+        // 
+        //     FILE *f;
+        //     EmitID *id;
+    
+        fprintf(f, "CLAY_ID_LOCAL(\"%s\")", id->id_local.label);
+      }
+    while (false)
+  )
+
+X
+  (
+    idi_local,
+    struct
+      {
+        char *label;
+        char *index;
+      },
+    do
+      {
+        // This code snippet should only ever appear once in this code
+        // base, which is in the EMITTER subsystem.  For everyone else
+        // this is an irrelevant single-use macro.  To #include this
+        // file, the following variables of the following types should
+        // exist somewhere in scope.
+        // 
+        //     FILE *f;
+        //     EmitID *id;
+    
+        fprintf(f, "CLAY_IDI_LOCAL(\"%s\", %s)", id->idi_local.label, id->idi_local.index);
+      }
+    while (false)
+  )
+
+X
+  (
+    sid_local,
+    struct
+      {
+        EmitString *clay_string;
+      },
+    do
+      {
+        // This code snippet should only ever appear once in this code
+        // base, which is in the EMITTER subsystem.  For everyone else
+        // this is an irrelevant single-use macro.  To #include this
+        // file, the following variables of the following types should
+        // exist somewhere in scope.
+        // 
+        //     FILE *f;
+        //     EmitID *id;
+    
+        fprintf(f, "CLAY_SID_LOCAL(");
+        emit__claystring(f, id->sid_local.clay_string);
+        fprintf(f, ")");
+      }
+    while (false)
+  )
+
+X
+  (
+    sidi_local,
+    struct
+      {
+        EmitString *clay_string;
+        char *index;
+      },
+    do
+      {
+        // This code snippet should only ever appear once in this code
+        // base, which is in the EMITTER subsystem.  For everyone else
+        // this is an irrelevant single-use macro.  To #include this
+        // file, the following variables of the following types should
+        // exist somewhere in scope.
+        // 
+        //     FILE *f;
+        //     EmitID *id;
+    
+        fprintf(f, "CLAY_SIDI_LOCAL(");
+        emit__claystring(f, id->sidi_local.clay_string);
+        fprintf(f, ", %s)", id->sidi_local.index);
+      }
+    while (false)
+  )

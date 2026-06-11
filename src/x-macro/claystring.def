@@ -1,0 +1,70 @@
+// claystring.def  -*- mode: c; buffer-read-only: t; -*-
+
+X
+  (
+    clay_string,
+    struct
+      {
+        char *literal;
+      },
+    do
+      {
+        // This code snippet should only ever appear once in this code
+        // base, which is in the EMITTER subsystem.  For everyone else
+        // this is an irrelevant single-use macro.  To #include this
+        // file, the following variables of the following types should
+        // exist somewhere in scope.
+        // 
+        //     FILE *f;
+        //     EmitString *s;
+        auto c = &s->clay_string;
+        fprintf(f, "CLAY_STRING(\"%s\")", c->literal);
+      }
+    while (false)
+  )
+
+X
+  (
+    clay_string_const,
+    struct
+      {
+        char *literal;
+      },
+    do
+      {
+        // This code snippet should only ever appear once in this code
+        // base, which is in the EMITTER subsystem.  For everyone else
+        // this is an irrelevant single-use macro.  To #include this
+        // file, the following variables of the following types should
+        // exist somewhere in scope.
+        // 
+        //     FILE *f;
+        //     EmitString *s;
+        auto c = &s->clay_string_const;
+        fprintf(f, "CLAY_STRING_CONST(\"%s\")", c->literal);
+      }
+    while (false)
+  )
+
+X
+  (
+    clay_string_manual,
+    struct
+      {
+        char *identifier;
+      },
+    do
+      {
+        // This code snippet should only ever appear once in this code
+        // base, which is in the EMITTER subsystem.  For everyone else
+        // this is an irrelevant single-use macro.  To #include this
+        // file, the following variables of the following types should
+        // exist somewhere in scope.
+        // 
+        //     FILE *f;
+        //     EmitString *s;
+        auto c = &s->clay_string_manual;
+        fprintf(f, "%s", c->identifier);
+      }
+    while (false)
+  )
